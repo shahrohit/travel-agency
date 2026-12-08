@@ -11,6 +11,7 @@ import { z } from "zod";
 import { requireAdmin, signIn, signOut } from "@/auth";
 import { db } from "@/db";
 import * as s from "@/db/schema";
+import { getTourForEdit } from "@/lib/queries";
 import { IMAGE_TYPES, UPLOAD_ROOT } from "@/lib/uploads";
 import { slugify } from "@/lib/utils";
 
@@ -186,7 +187,7 @@ export async function setTourFlag(id: number, field: "featured" | "published", v
 
 export async function duplicateTour(id: number): Promise<ActionResult> {
   await requireAdmin();
-  const t = await db.query.tours.findFirst({ where: eq(s.tours.id, id), with: { images: true, itinerary: true, faqs: true, sections: true } });
+  const t = await getTourForEdit(id);
   if (!t) return fail("Tour not found.");
   const { id: _i, createdAt: _c, updatedAt: _u, images, itinerary, faqs, sections, ...rest } = t;
   void [_i, _c, _u];

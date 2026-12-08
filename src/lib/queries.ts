@@ -7,6 +7,7 @@ import {
   desc,
   eq,
   gt,
+  inArray,
   like,
   lte,
   ne,
@@ -21,12 +22,17 @@ import {
   blogCategories,
   destinations,
   faqs,
+  homeSectionTours,
   homeSections,
+  itineraryDays,
   pages,
   posts,
   regions,
   reviews,
   settings,
+  tourFaqs,
+  tourImages,
+  tourSections,
   tours,
   type SiteSettings,
 } from "@/db/schema";
@@ -140,53 +146,71 @@ export async function searchTours(f: TourFilters = {}, limit?: number) {
 }
 
 export async function getHomeSections() {
-  const sections = await db.query.homeSections.findMany({
-    where: eq(homeSections.active, true),
-    orderBy: asc(homeSections.sortOrder),
-    with: { tours: { columns: { tourId: true, sortOrder: true } } },
-  });
-  const ids = [
-    ...new Set(sections.flatMap((s) => s.tours.map((t) => t.tourId))),
-  ];
+  // Plain selects instead of relational `with` queries: those generate SQL that
+  // MariaDB / old MySQL reject (outer-column references inside derived tables).
+  const sections = await db
+    .select()
+    .from(homeSections)
+    .where(eq(homeSections.active, true))
+    .orderBy(asc(homeSections.sortOrder));
+  if (!sections.length) return [];
+  const links = await db
+    .select()
+    .from(homeSectionTours)
+    .where(inArray(homeSectionTours.sectionId, sections.map((s) => s.id)))
+    .orderBy(asc(homeSectionTours.sortOrder));
+  const ids = [...new Set(links.map((l) => l.tourId))];
   const cards = ids.length
-    ? await cardSelect().where(
-        and(
-          eq(tours.published, true),
-          sql`${tours.id} in (${sql.join(
-            ids.map((i) => sql`${i}`),
-            sql`, `,
-          )})`,
-        ),
-      )
+    ? await cardSelect().where(and(eq(tours.published, true), inArray(tours.id, ids)))
     : [];
   const byId = new Map(cards.map((c) => [c.id, c]));
   return sections.map((s) => ({
     ...s,
-    tours: [...s.tours]
-      .sort((a, b) => a.sortOrder - b.sortOrder)
-      .map((t) => byId.get(t.tourId))
+    tours: links
+      .filter((l) => l.sectionId === s.id)
+      .map((l) => byId.get(l.tourId))
       .filter((t): t is TourCardData => Boolean(t)),
   }));
 }
 
+/** Itinerary, photos, FAQs and guide sections of a tour, fetched with plain selects. */
+async function loadTourChildren(tourId: number) {
+  const [images, itinerary, faqs, sections] = await Promise.all([
+    db.select().from(tourImages).where(eq(tourImages.tourId, tourId)).orderBy(asc(tourImages.sortOrder)),
+    db.select().from(itineraryDays).where(eq(itineraryDays.tourId, tourId)).orderBy(asc(itineraryDays.day)),
+    db.select().from(tourFaqs).where(eq(tourFaqs.tourId, tourId)).orderBy(asc(tourFaqs.sortOrder)),
+    db.select().from(tourSections).where(eq(tourSections.tourId, tourId)).orderBy(asc(tourSections.sortOrder)),
+  ]);
+  return { images, itinerary, faqs, sections };
+}
+
+/** A tour with all its child rows (used by the admin editor and "duplicate"). */
+export async function getTourForEdit(id: number) {
+  const [tour] = await db.select().from(tours).where(eq(tours.id, id)).limit(1);
+  if (!tour) return null;
+  return { ...tour, ...(await loadTourChildren(id)) };
+}
+
 export async function getTourBySlug(slug: string) {
-  const tour = await db.query.tours.findFirst({
-    where: and(eq(tours.slug, slug), eq(tours.published, true)),
-    with: {
-      destination: true,
-      activity: true,
-      region: true,
-      images: { orderBy: (t, { asc }) => asc(t.sortOrder) },
-      itinerary: { orderBy: (t, { asc }) => asc(t.day) },
-      faqs: { orderBy: (t, { asc }) => asc(t.sortOrder) },
-      sections: { orderBy: (t, { asc }) => asc(t.sortOrder) },
-      reviews: {
-        where: (r, { eq }) => eq(r.approved, true),
-        orderBy: (r, { desc }) => desc(r.createdAt),
-      },
-    },
-  });
-  return tour ?? null;
+  const [tour] = await db
+    .select()
+    .from(tours)
+    .where(and(eq(tours.slug, slug), eq(tours.published, true)))
+    .limit(1);
+  if (!tour) return null;
+  const first = async <T,>(rows: Promise<T[]>) => (await rows)[0] ?? null;
+  const [children, destination, activity, region, approvedReviews] = await Promise.all([
+    loadTourChildren(tour.id),
+    tour.destinationId ? first(db.select().from(destinations).where(eq(destinations.id, tour.destinationId)).limit(1)) : null,
+    tour.activityId ? first(db.select().from(activities).where(eq(activities.id, tour.activityId)).limit(1)) : null,
+    tour.regionId ? first(db.select().from(regions).where(eq(regions.id, tour.regionId)).limit(1)) : null,
+    db
+      .select()
+      .from(reviews)
+      .where(and(eq(reviews.tourId, tour.id), eq(reviews.approved, true)))
+      .orderBy(desc(reviews.createdAt)),
+  ]);
+  return { ...tour, ...children, destination, activity, region, reviews: approvedReviews };
 }
 
 export async function getSimilarTours(
@@ -281,13 +305,31 @@ export const getMenuData = cache(async () => {
 export type MenuData = Awaited<ReturnType<typeof getMenuData>>;
 
 export async function listApprovedReviews(limit?: number) {
-  const q = db.query.reviews.findMany({
-    where: eq(reviews.approved, true),
-    orderBy: desc(reviews.createdAt),
-    with: { tour: { columns: { title: true, slug: true } } },
-    limit,
-  });
-  return q;
+  const q = db
+    .select({
+      id: reviews.id,
+      tourId: reviews.tourId,
+      name: reviews.name,
+      email: reviews.email,
+      location: reviews.location,
+      rating: reviews.rating,
+      title: reviews.title,
+      content: reviews.content,
+      approved: reviews.approved,
+      createdAt: reviews.createdAt,
+      updatedAt: reviews.updatedAt,
+      tourTitle: tours.title,
+      tourSlug: tours.slug,
+    })
+    .from(reviews)
+    .leftJoin(tours, eq(reviews.tourId, tours.id))
+    .where(eq(reviews.approved, true))
+    .orderBy(desc(reviews.createdAt));
+  const rows = await (limit ? q.limit(limit) : q);
+  return rows.map(({ tourTitle, tourSlug, ...r }) => ({
+    ...r,
+    tour: tourTitle && tourSlug ? { title: tourTitle, slug: tourSlug } : null,
+  }));
 }
 
 export async function getReviewStats() {
@@ -328,12 +370,13 @@ export const listBlogCategories = () =>
   db.select().from(blogCategories).orderBy(asc(blogCategories.name));
 
 export async function getPost(slug: string) {
-  return (
-    (await db.query.posts.findFirst({
-      where: and(eq(posts.slug, slug), eq(posts.published, true)),
-      with: { category: true },
-    })) ?? null
-  );
+  const [row] = await db
+    .select({ post: posts, category: blogCategories })
+    .from(posts)
+    .leftJoin(blogCategories, eq(posts.categoryId, blogCategories.id))
+    .where(and(eq(posts.slug, slug), eq(posts.published, true)))
+    .limit(1);
+  return row ? { ...row.post, category: row.category } : null;
 }
 
 export const getPage = (slug: string) =>

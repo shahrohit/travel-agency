@@ -1,11 +1,9 @@
-import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { AdminPageHeader } from "@/components/admin/sidebar";
 import { TourForm } from "@/components/admin/tour-form";
-import { db } from "@/db";
-import { tours } from "@/db/schema";
 import { getTaxonomyOptions } from "@/lib/admin-options";
+import { getTourForEdit } from "@/lib/queries";
 
 export const metadata: Metadata = { title: "Edit tour" };
 
@@ -13,15 +11,7 @@ export default async function EditTour({ params }: { params: Promise<{ id: strin
   const id = Number((await params).id);
   if (!Number.isInteger(id)) notFound();
   const [tour, options] = await Promise.all([
-    db.query.tours.findFirst({
-      where: eq(tours.id, id),
-      with: {
-        images: { orderBy: (t, { asc }) => asc(t.sortOrder) },
-        itinerary: { orderBy: (t, { asc }) => asc(t.day) },
-        faqs: { orderBy: (t, { asc }) => asc(t.sortOrder) },
-        sections: { orderBy: (t, { asc }) => asc(t.sortOrder) },
-      },
-    }),
+    getTourForEdit(id),
     getTaxonomyOptions(),
   ]);
   if (!tour) notFound();
