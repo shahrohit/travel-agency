@@ -3,7 +3,11 @@
 import { AnimatePresence, motion } from "motion/react";
 import { CheckCircle2, Loader2, Send, Star } from "lucide-react";
 import { useActionState, useState } from "react";
-import { submitEnquiry, submitReview, type FormState } from "@/lib/actions/enquiry";
+import {
+  submitEnquiry,
+  submitReview,
+  type FormState,
+} from "@/lib/actions/enquiry";
 import { cn } from "@/lib/utils";
 import { Button } from "../ui/button";
 import { FieldError, Input, Label, Select, Textarea } from "../ui/form";
@@ -11,14 +15,25 @@ import { FieldError, Input, Label, Select, Textarea } from "../ui/form";
 const Honeypot = () => (
   <div aria-hidden className="absolute -left-[9999px] h-0 w-0 overflow-hidden">
     <label>
-      Website <input type="text" name="website" tabIndex={-1} autoComplete="off" />
+      Website{" "}
+      <input type="text" name="website" tabIndex={-1} autoComplete="off" />
     </label>
   </div>
 );
 
-function Success({ message, onReset }: { message: string; onReset: () => void }) {
+function Success({
+  message,
+  onReset,
+}: {
+  message: string;
+  onReset: () => void;
+}) {
   return (
-    <motion.div initial={{ opacity: 0, scale: 0.95 }} animate={{ opacity: 1, scale: 1 }} className="py-8 text-center">
+    <motion.div
+      initial={{ opacity: 0, scale: 0.95 }}
+      animate={{ opacity: 1, scale: 1 }}
+      className="py-8 text-center"
+    >
       <motion.span
         initial={{ scale: 0 }}
         animate={{ scale: 1 }}
@@ -28,8 +43,18 @@ function Success({ message, onReset }: { message: string; onReset: () => void })
         <CheckCircle2 className="size-8" />
       </motion.span>
       <p className="mt-4 font-display text-2xl font-semibold">Message sent</p>
-      <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">{message}</p>
-      <Button type="button" variant="outline" size="sm" className="mt-6" onClick={onReset}>Send another</Button>
+      <p className="mx-auto mt-2 max-w-sm text-sm text-muted-foreground">
+        {message}
+      </p>
+      <Button
+        type="button"
+        variant="outline"
+        size="sm"
+        className="mt-6"
+        onClick={onReset}
+      >
+        Send another
+      </Button>
     </motion.div>
   );
 }
@@ -46,7 +71,16 @@ export function EnquiryForm({
   showSubject?: boolean;
 }) {
   const [key, setKey] = useState(0);
-  return <EnquiryFormInner key={key} tour={tour} type={type} compact={compact} showSubject={showSubject} onReset={() => setKey((k) => k + 1)} />;
+  return (
+    <EnquiryFormInner
+      key={key}
+      tour={tour}
+      type={type}
+      compact={compact}
+      showSubject={showSubject}
+      onReset={() => setKey((k) => k + 1)}
+    />
+  );
 }
 
 function EnquiryFormInner({
@@ -62,7 +96,10 @@ function EnquiryFormInner({
   showSubject?: boolean;
   onReset: () => void;
 }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(submitEnquiry, null);
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    submitEnquiry,
+    null,
+  );
   const err = (k: string) => state?.errors?.[k]?.[0];
   const today = new Date().toISOString().slice(0, 10);
 
@@ -82,12 +119,25 @@ function EnquiryFormInner({
       <div className={cn("grid gap-4", !compact && "sm:grid-cols-2")}>
         <div>
           <Label htmlFor="name">Full name *</Label>
-          <Input id="name" name="name" autoComplete="name" required aria-invalid={!!err("name")} />
+          <Input
+            id="name"
+            name="name"
+            autoComplete="name"
+            required
+            aria-invalid={!!err("name")}
+          />
           <FieldError>{err("name")}</FieldError>
         </div>
         <div>
           <Label htmlFor="email">Email *</Label>
-          <Input id="email" name="email" type="email" autoComplete="email" required aria-invalid={!!err("email")} />
+          <Input
+            id="email"
+            name="email"
+            type="email"
+            autoComplete="email"
+            required
+            aria-invalid={!!err("email")}
+          />
           <FieldError>{err("email")}</FieldError>
         </div>
         <div>
@@ -102,13 +152,21 @@ function EnquiryFormInner({
           <>
             <div>
               <Label htmlFor="travelDate">Preferred travel date</Label>
-              <Input id="travelDate" name="travelDate" type="date" min={today} />
+              <Input
+                id="travelDate"
+                name="travelDate"
+                type="date"
+                min={today}
+              />
             </div>
             <div>
               <Label htmlFor="travelers">Number of travellers</Label>
               <Select id="travelers" name="travelers" defaultValue="2">
                 {Array.from({ length: 15 }, (_, i) => (
-                  <option key={i} value={i + 1}>{i + 1}{i === 14 ? "+" : ""}</option>
+                  <option key={i} value={i + 1}>
+                    {i + 1}
+                    {i === 14 ? "+" : ""}
+                  </option>
                 ))}
               </Select>
             </div>
@@ -123,31 +181,67 @@ function EnquiryFormInner({
       )}
       <div>
         <Label htmlFor="message">Message</Label>
-        <Textarea id="message" name="message" rows={compact ? 3 : 5} placeholder="Tell us about your plans, interests or any questions…" />
+        <Textarea
+          id="message"
+          name="message"
+          rows={compact ? 3 : 5}
+          placeholder="Tell us about your plans, interests or any questions…"
+        />
       </div>
       <AnimatePresence>
         {state && !state.ok && (
-          <motion.p initial={{ opacity: 0, y: -4 }} animate={{ opacity: 1, y: 0 }} className="rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
+          <motion.p
+            initial={{ opacity: 0, y: -4 }}
+            animate={{ opacity: 1, y: 0 }}
+            className="rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger"
+          >
             {state.message}
           </motion.p>
         )}
       </AnimatePresence>
-      <Button type="submit" variant="accent" size="lg" className="w-full" disabled={pending}>
+      <Button
+        type="submit"
+        variant="accent"
+        size="lg"
+        className="w-full"
+        disabled={pending}
+      >
         {pending ? <Loader2 className="animate-spin" /> : <Send />}
         {pending ? "Sending…" : "Send inquiry"}
       </Button>
-      <p className="text-center text-xs text-muted-foreground">No payment required. We usually reply within 24 hours.</p>
+      <p className="text-center text-xs text-muted-foreground">
+        No payment required. We usually reply within 24 hours.
+      </p>
     </form>
   );
 }
 
-export function ReviewForm({ tours }: { tours: { id: number; title: string }[] }) {
+export function ReviewForm({
+  tours,
+}: {
+  tours: { id: number; title: string }[];
+}) {
   const [key, setKey] = useState(0);
-  return <ReviewFormInner key={key} tours={tours} onReset={() => setKey((k) => k + 1)} />;
+  return (
+    <ReviewFormInner
+      key={key}
+      tours={tours}
+      onReset={() => setKey((k) => k + 1)}
+    />
+  );
 }
 
-function ReviewFormInner({ tours, onReset }: { tours: { id: number; title: string }[]; onReset: () => void }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(submitReview, null);
+function ReviewFormInner({
+  tours,
+  onReset,
+}: {
+  tours: { id: number; title: string }[];
+  onReset: () => void;
+}) {
+  const [state, action, pending] = useActionState<FormState, FormData>(
+    submitReview,
+    null,
+  );
   const [rating, setRating] = useState(5);
   const [hover, setHover] = useState(0);
   const err = (k: string) => state?.errors?.[k]?.[0];
@@ -160,8 +254,22 @@ function ReviewFormInner({ tours, onReset }: { tours: { id: number; title: strin
         <Label>Your rating</Label>
         <div className="flex gap-1" onMouseLeave={() => setHover(0)}>
           {[1, 2, 3, 4, 5].map((n) => (
-            <button key={n} type="button" onClick={() => setRating(n)} onMouseEnter={() => setHover(n)} aria-label={`${n} stars`} className="transition hover:scale-110">
-              <Star className={cn("size-7", n <= (hover || rating) ? "fill-accent text-accent" : "text-muted-foreground/40")} />
+            <button
+              key={n}
+              type="button"
+              onClick={() => setRating(n)}
+              onMouseEnter={() => setHover(n)}
+              aria-label={`${n} stars`}
+              className="transition hover:scale-110"
+            >
+              <Star
+                className={cn(
+                  "size-7",
+                  n <= (hover || rating)
+                    ? "fill-accent text-accent"
+                    : "text-muted-foreground/40",
+                )}
+              />
             </button>
           ))}
         </div>
@@ -185,7 +293,11 @@ function ReviewFormInner({ tours, onReset }: { tours: { id: number; title: strin
           <Label htmlFor="r-tour">Trip</Label>
           <Select id="r-tour" name="tourId" defaultValue="">
             <option value="">General experience</option>
-            {tours.map((t) => <option key={t.id} value={t.id}>{t.title}</option>)}
+            {tours.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
           </Select>
         </div>
       </div>
@@ -198,9 +310,14 @@ function ReviewFormInner({ tours, onReset }: { tours: { id: number; title: strin
         <Textarea id="r-content" name="content" rows={5} />
         <FieldError>{err("content")}</FieldError>
       </div>
-      {state && !state.ok && <p className="rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">{state.message}</p>}
+      {state && !state.ok && (
+        <p className="rounded-xl bg-danger/10 px-4 py-3 text-sm font-medium text-danger">
+          {state.message}
+        </p>
+      )}
       <Button type="submit" size="lg" className="w-full" disabled={pending}>
-        {pending ? <Loader2 className="animate-spin" /> : <Send />} Submit review
+        {pending ? <Loader2 className="animate-spin" /> : <Send />} Submit
+        review
       </Button>
     </form>
   );

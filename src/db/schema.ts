@@ -102,7 +102,9 @@ export const tours = mysqlTable(
     }),
     durationDays: int("duration_days").notNull().default(1),
     durationLabel: varchar("duration_label", { length: 60 }),
-    difficulty: varchar("difficulty", { length: 60 }).notNull().default("Moderate"),
+    difficulty: varchar("difficulty", { length: 60 })
+      .notNull()
+      .default("Moderate"),
     maxElevation: varchar("max_elevation", { length: 120 }),
     bestSeason: varchar("best_season", { length: 120 }),
     transportation: varchar("transportation", { length: 120 }),
@@ -223,7 +225,9 @@ export const enquiries = mysqlTable(
   "enquiries",
   {
     id: int("id").autoincrement().primaryKey(),
-    type: mysqlEnum("type", ["tour", "general", "contact"]).notNull().default("tour"),
+    type: mysqlEnum("type", ["tour", "general", "contact"])
+      .notNull()
+      .default("tour"),
     tourId: int("tour_id").references(() => tours.id, { onDelete: "set null" }),
     tourTitle: varchar("tour_title", { length: 255 }),
     name: varchar("name", { length: 120 }).notNull(),
@@ -234,7 +238,9 @@ export const enquiries = mysqlTable(
     travelers: int("travelers"),
     subject: varchar("subject", { length: 255 }),
     message: text("message"),
-    status: mysqlEnum("status", ["new", "contacted", "closed"]).notNull().default("new"),
+    status: mysqlEnum("status", ["new", "contacted", "closed"])
+      .notNull()
+      .default("new"),
     emailSent: boolean("email_sent").notNull().default(false),
     adminNotes: text("admin_notes"),
     ...timestamps,
@@ -326,7 +332,10 @@ export const toursRelations = relations(tours, ({ one, many }) => ({
     fields: [tours.destinationId],
     references: [destinations.id],
   }),
-  activity: one(activities, { fields: [tours.activityId], references: [activities.id] }),
+  activity: one(activities, {
+    fields: [tours.activityId],
+    references: [activities.id],
+  }),
   region: one(regions, { fields: [tours.regionId], references: [regions.id] }),
   images: many(tourImages),
   itinerary: many(itineraryDays),
@@ -365,22 +374,31 @@ export const enquiriesRelations = relations(enquiries, ({ one }) => ({
 export const homeSectionsRelations = relations(homeSections, ({ many }) => ({
   tours: many(homeSectionTours),
 }));
-export const homeSectionToursRelations = relations(homeSectionTours, ({ one }) => ({
-  section: one(homeSections, {
-    fields: [homeSectionTours.sectionId],
-    references: [homeSections.id],
+export const homeSectionToursRelations = relations(
+  homeSectionTours,
+  ({ one }) => ({
+    section: one(homeSections, {
+      fields: [homeSectionTours.sectionId],
+      references: [homeSections.id],
+    }),
+    tour: one(tours, {
+      fields: [homeSectionTours.tourId],
+      references: [tours.id],
+    }),
   }),
-  tour: one(tours, { fields: [homeSectionTours.tourId], references: [tours.id] }),
-}));
+);
 export const postsRelations = relations(posts, ({ one }) => ({
   category: one(blogCategories, {
     fields: [posts.categoryId],
     references: [blogCategories.id],
   }),
 }));
-export const blogCategoriesRelations = relations(blogCategories, ({ many }) => ({
-  posts: many(posts),
-}));
+export const blogCategoriesRelations = relations(
+  blogCategories,
+  ({ many }) => ({
+    posts: many(posts),
+  }),
+);
 
 export type Tour = typeof tours.$inferSelect;
 export type Destination = typeof destinations.$inferSelect;

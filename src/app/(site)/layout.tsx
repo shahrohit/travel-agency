@@ -7,7 +7,11 @@ import { getMenuData, getSettings } from "@/lib/queries";
 // Content is managed in the admin portal, so render on each request.
 export const dynamic = "force-dynamic";
 
-export default async function SiteLayout({ children }: { children: React.ReactNode }) {
+export default async function SiteLayout({
+  children,
+}: {
+  children: React.ReactNode;
+}) {
   const [settings, menu] = await Promise.all([getSettings(), getMenuData()]);
   return (
     <>

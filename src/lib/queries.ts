@@ -1,5 +1,19 @@
 import "server-only";
-import { and, asc, avg, count, desc, eq, gt, like, lte, ne, or, sql, type SQL } from "drizzle-orm";
+import {
+  and,
+  asc,
+  avg,
+  count,
+  desc,
+  eq,
+  gt,
+  like,
+  lte,
+  ne,
+  or,
+  sql,
+  type SQL,
+} from "drizzle-orm";
 import { cache } from "react";
 import { db } from "@/db";
 import {
@@ -18,9 +32,9 @@ import {
 } from "@/db/schema";
 
 export const DEFAULT_SETTINGS: SiteSettings = {
-  siteName: "Summit Trails Nepal",
+  siteName: "Himalayan Bliss",
   tagline: "",
-  heroTitle: "Find your trail in the Himalayas",
+  heroTitle: "Find your trail in the Himalayan Bliss",
   heroSubtitle: "",
   heroImage: "",
   address: "",
@@ -83,7 +97,9 @@ function cardSelect() {
     .leftJoin(ratingSq, eq(ratingSq.tourId, tours.id));
 }
 
-export type TourCardData = Awaited<ReturnType<ReturnType<typeof cardSelect>["execute"]>>[number];
+export type TourCardData = Awaited<
+  ReturnType<ReturnType<typeof cardSelect>["execute"]>
+>[number];
 
 export type TourFilters = {
   q?: string;
@@ -104,7 +120,8 @@ export async function searchTours(f: TourFilters = {}, limit?: number) {
   if (f.activity) where.push(eq(activities.slug, f.activity));
   if (f.region) where.push(eq(regions.slug, f.region));
   if (f.duration === "up-to-10") where.push(lte(tours.durationDays, 10));
-  if (f.duration === "11-15") where.push(and(gt(tours.durationDays, 10), lte(tours.durationDays, 15))!);
+  if (f.duration === "11-15")
+    where.push(and(gt(tours.durationDays, 10), lte(tours.durationDays, 15))!);
   if (f.duration === "16-plus") where.push(gt(tours.durationDays, 15));
 
   const order =
@@ -128,10 +145,18 @@ export async function getHomeSections() {
     orderBy: asc(homeSections.sortOrder),
     with: { tours: { columns: { tourId: true, sortOrder: true } } },
   });
-  const ids = [...new Set(sections.flatMap((s) => s.tours.map((t) => t.tourId)))];
+  const ids = [
+    ...new Set(sections.flatMap((s) => s.tours.map((t) => t.tourId))),
+  ];
   const cards = ids.length
     ? await cardSelect().where(
-        and(eq(tours.published, true), sql`${tours.id} in (${sql.join(ids.map((i) => sql`${i}`), sql`, `)})`),
+        and(
+          eq(tours.published, true),
+          sql`${tours.id} in (${sql.join(
+            ids.map((i) => sql`${i}`),
+            sql`, `,
+          )})`,
+        ),
       )
     : [];
   const byId = new Map(cards.map((c) => [c.id, c]));
@@ -164,16 +189,36 @@ export async function getTourBySlug(slug: string) {
   return tour ?? null;
 }
 
-export async function getSimilarTours(tourId: number, activityId: number | null, regionId: number | null) {
-  const match = [activityId ? eq(tours.activityId, activityId) : undefined, regionId ? eq(tours.regionId, regionId) : undefined].filter(Boolean) as SQL[];
+export async function getSimilarTours(
+  tourId: number,
+  activityId: number | null,
+  regionId: number | null,
+) {
+  const match = [
+    activityId ? eq(tours.activityId, activityId) : undefined,
+    regionId ? eq(tours.regionId, regionId) : undefined,
+  ].filter(Boolean) as SQL[];
   return cardSelect()
-    .where(and(eq(tours.published, true), ne(tours.id, tourId), match.length ? or(...match) : undefined))
+    .where(
+      and(
+        eq(tours.published, true),
+        ne(tours.id, tourId),
+        match.length ? or(...match) : undefined,
+      ),
+    )
     .orderBy(desc(tours.featured))
     .limit(3);
 }
 
 type TaxTable = typeof destinations | typeof activities | typeof regions;
-async function listTaxonomy(table: TaxTable, fk: typeof tours.destinationId | typeof tours.activityId | typeof tours.regionId, featuredOnly = false) {
+async function listTaxonomy(
+  table: TaxTable,
+  fk:
+    | typeof tours.destinationId
+    | typeof tours.activityId
+    | typeof tours.regionId,
+  featuredOnly = false,
+) {
   return db
     .select({
       id: table.id,
@@ -190,13 +235,19 @@ async function listTaxonomy(table: TaxTable, fk: typeof tours.destinationId | ty
     .orderBy(asc(table.sortOrder), asc(table.name));
 }
 
-export const listDestinations = (featured = false) => listTaxonomy(destinations, tours.destinationId, featured);
-export const listActivities = (featured = false) => listTaxonomy(activities, tours.activityId, featured);
-export const listRegions = (featured = false) => listTaxonomy(regions, tours.regionId, featured);
+export const listDestinations = (featured = false) =>
+  listTaxonomy(destinations, tours.destinationId, featured);
+export const listActivities = (featured = false) =>
+  listTaxonomy(activities, tours.activityId, featured);
+export const listRegions = (featured = false) =>
+  listTaxonomy(regions, tours.regionId, featured);
 
-export const getDestination = (slug: string) => db.query.destinations.findFirst({ where: eq(destinations.slug, slug) });
-export const getActivity = (slug: string) => db.query.activities.findFirst({ where: eq(activities.slug, slug) });
-export const getRegion = (slug: string) => db.query.regions.findFirst({ where: eq(regions.slug, slug) });
+export const getDestination = (slug: string) =>
+  db.query.destinations.findFirst({ where: eq(destinations.slug, slug) });
+export const getActivity = (slug: string) =>
+  db.query.activities.findFirst({ where: eq(activities.slug, slug) });
+export const getRegion = (slug: string) =>
+  db.query.regions.findFirst({ where: eq(regions.slug, slug) });
 
 /** Destinations / activities / regions with their tours, for the mega menu. */
 export const getMenuData = cache(async () => {
@@ -217,7 +268,10 @@ export const getMenuData = cache(async () => {
       .orderBy(desc(tours.featured), asc(tours.title)),
   ]);
   const pick = (key: "destinationId" | "activityId" | "regionId", id: number) =>
-    t.filter((x) => x[key] === id).slice(0, 6).map(({ title, slug }) => ({ title, slug }));
+    t
+      .filter((x) => x[key] === id)
+      .slice(0, 6)
+      .map(({ title, slug }) => ({ title, slug }));
   return {
     destinations: d.map((x) => ({ ...x, tours: pick("destinationId", x.id) })),
     activities: a.map((x) => ({ ...x, tours: pick("activityId", x.id) })),
@@ -244,7 +298,9 @@ export async function getReviewStats() {
   return { average: row?.avg ? Number(row.avg) : 0, count: row?.n ?? 0 };
 }
 
-export async function listPosts(opts: { category?: string; limit?: number } = {}) {
+export async function listPosts(
+  opts: { category?: string; limit?: number } = {},
+) {
   return db
     .select({
       id: posts.id,
@@ -258,12 +314,18 @@ export async function listPosts(opts: { category?: string; limit?: number } = {}
     })
     .from(posts)
     .leftJoin(blogCategories, eq(posts.categoryId, blogCategories.id))
-    .where(and(eq(posts.published, true), opts.category ? eq(blogCategories.slug, opts.category) : undefined))
+    .where(
+      and(
+        eq(posts.published, true),
+        opts.category ? eq(blogCategories.slug, opts.category) : undefined,
+      ),
+    )
     .orderBy(desc(posts.publishedAt))
     .limit(opts.limit ?? 100);
 }
 
-export const listBlogCategories = () => db.select().from(blogCategories).orderBy(asc(blogCategories.name));
+export const listBlogCategories = () =>
+  db.select().from(blogCategories).orderBy(asc(blogCategories.name));
 
 export async function getPost(slug: string) {
   return (
@@ -275,7 +337,9 @@ export async function getPost(slug: string) {
 }
 
 export const getPage = (slug: string) =>
-  db.query.pages.findFirst({ where: and(eq(pages.slug, slug), eq(pages.published, true)) });
+  db.query.pages.findFirst({
+    where: and(eq(pages.slug, slug), eq(pages.published, true)),
+  });
 
 export const listFooterPages = cache(() =>
   db
@@ -285,7 +349,8 @@ export const listFooterPages = cache(() =>
     .orderBy(asc(pages.id)),
 );
 
-export const listFaqs = () => db.select().from(faqs).orderBy(asc(faqs.sortOrder));
+export const listFaqs = () =>
+  db.select().from(faqs).orderBy(asc(faqs.sortOrder));
 
 export async function getStats() {
   const [[t], [d]] = await Promise.all([
